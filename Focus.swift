@@ -26,6 +26,7 @@ let commandNotification = Notification.Name("\(bundleID).cmd")
 let replyNotification = Notification.Name("\(bundleID).reply")
 let argSeparator = "\u{1f}"
 let seekStep = 600.0
+let skipStep = 15.0  // Control Center and media keys
 
 // Czech UI on a Czech Mac, English elsewhere.
 let czech = Locale.preferredLanguages.first?.hasPrefix("cs") ?? false
@@ -194,7 +195,9 @@ final class Player: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudioPlay
 
     func seek(by seconds: Double) {
         guard let p = player else { return }
-        p.currentTime = max(0, min(p.duration - 1, p.currentTime + seconds))
+        let target = max(0, min(p.duration - 1, p.currentTime + seconds))
+        if seconds > 0 && target < p.currentTime { return }  // in the last second: forward must not step back
+        p.currentTime = target
         save()
         refresh()
     }
@@ -332,7 +335,26 @@ final class Player: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudioPlay
         remote.togglePlayPauseCommand.addTarget { [unowned self] _ in togglePlay(); return .success }
         remote.playCommand.addTarget { [unowned self] _ in if !isPlaying { togglePlay() }; return .success }
         remote.pauseCommand.addTarget { [unowned self] _ in if isPlaying { togglePlay() }; return .success }
-        remote.nextTrackCommand.addTarget { [unowned self] _ in next(); return .success }
+        // Mixes run for hours, so the two side buttons skip 15 s instead of changing the mix
+        // (the system shows skip buttons only when the track commands are off). Next mix stays in the menu.
+        remote.nextTrackCommand.isEnabled = false
+        remote.previousTrackCommand.isEnabled = false
+        for (command, direction) in [(remote.skipBackwardCommand, -1.0), (remote.skipForwardCommand, 1.0)] {
+            command.preferredIntervals = [NSNumber(value: skipStep)]
+            command.addTarget { [unowned self] _ in
+                guard player != nil else { return .noActionableNowPlayingItem }
+                seek(by: direction * skipStep)
+                return .success
+            }
+        }
+        // Dragging the progress bar.
+        remote.changePlaybackPositionCommand.addTarget { [unowned self] event in
+            guard let p = player, let position = (event as? MPChangePlaybackPositionCommandEvent)?.positionTime else {
+                return .noActionableNowPlayingItem
+            }
+            seek(by: position - p.currentTime)
+            return .success
+        }
 
         // Open at login unless the user turned it off.
         if !defaults.bool(forKey: "loginOff") && SMAppService.mainApp.status != .enabled {
