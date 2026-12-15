@@ -2,6 +2,7 @@
 // Starts playing on launch, shuffles long mixes, remembers the mix and position.
 // Stations are subfolders of the music folder (loose files there form one more station); "Mix" shuffles everything.
 // CLI for scripts and AI agents: Nota --cmd <mix | station NAME | pick WORD… | pause | play | next> (prints the app reply), --status, --list, --test.
+// `--cmd pause` sent while the app is not running opens it silent.
 // "Picked" is a temporary queue from `pick`, not a folder.
 import AVFoundation
 import Cocoa
@@ -399,7 +400,10 @@ final class Player: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudioPlay
         Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [unowned self] _ in save() }
 
         // Opened by macOS at login (or right after boot): sit in the menu bar silently until asked to play.
-        autoplay = !(launchedAtLogin || ProcessInfo.processInfo.systemUptime < 300)
+        // The same when the CLI opened us only to pause.
+        let quiet = defaults.bool(forKey: "quietOnce")
+        defaults.removeObject(forKey: "quietOnce")
+        autoplay = !(launchedAtLogin || ProcessInfo.processInfo.systemUptime < 300 || quiet)
         let saved = defaults.string(forKey: "station") ?? mixStation
         start(Library.stationNames().contains(saved) ? saved : mixStation, resume: true)
     }
@@ -415,6 +419,11 @@ let appRunning = !NSRunningApplication.runningApplications(withBundleIdentifier:
 if let i = arguments.firstIndex(of: "--cmd") {
     // Send a command to the running app, launching it first if needed.
     if !appRunning {
+        // `pause` sent to an app that is not running opens it silent.
+        if ["pause", "pauza"].contains(arguments.dropFirst(i + 1).first ?? "") {
+            defaults.set(true, forKey: "quietOnce")
+            defaults.synchronize()
+        }
         NSWorkspace.shared.open(Bundle.main.bundleURL)
         // Wait until it runs (a first-launch permission prompt can take a while), then let it register.
         for _ in 0..<60 where NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty {
