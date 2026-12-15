@@ -101,13 +101,16 @@ final class Player: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudioPlay
     // MARK: Playback
 
     /// Play a station. `resume` continues the last mix and position if it belongs to this station.
-    func start(_ name: String, resume: Bool) {
+    /// `first` is a mix chosen by hand: it plays now, the rest of the station follows shuffled.
+    func start(_ name: String, resume: Bool, first: URL? = nil) {
         let name = Library.stationNames().contains(name) ? name : mixStation  // folder renamed or removed
         station = name
         if !resume { defaults.set(name, forKey: "station") }  // remember explicit choices only
         var list = Library.files(of: name).shuffled()
         var position = 0.0
-        if resume, let last = defaults.string(forKey: "track"), let i = list.firstIndex(where: { $0.path == last }) {
+        if let first, let i = list.firstIndex(where: { $0.path == first.path }) {
+            list.swapAt(0, i)
+        } else if resume, let last = defaults.string(forKey: "track"), let i = list.firstIndex(where: { $0.path == last }) {
             let saved = defaults.double(forKey: "pos"), length = defaults.double(forKey: "dur")
             if length > 0 && saved >= length - 5 {
                 list.append(list.remove(at: i))  // it had practically ended: play it last, not again now
@@ -263,14 +266,16 @@ final class Player: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudioPlay
         MPNowPlayingInfoCenter.default().playbackState = isPlaying ? .playing : .paused
     }
 
+    @discardableResult
     private func addItem(_ menu: NSMenu, _ title: String, key: String = "", checked: Bool? = nil,
-                         _ action: @escaping () -> Void) {
+                         _ action: @escaping () -> Void) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: #selector(runItem(_:)), keyEquivalent: key)
         item.keyEquivalentModifierMask = []  // plain key (space = play/pause), not Cmd+key
         item.target = self
         item.representedObject = action
         if let checked { item.state = checked ? .on : .off }
         menu.addItem(item)
+        return item
     }
 
     private func addLabel(_ menu: NSMenu, _ text: String) {
@@ -294,9 +299,22 @@ final class Player: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudioPlay
         addItem(menu, tr("Back 10 min", "Vrátit o 10 min"), key: "[") { [unowned self] in seek(by: -seekStep) }
 
         menu.addItem(.separator())
-        for name in Library.stationNames() {
-            let label = name == mixStation ? tr("Mix (everything shuffled)", "Mix (všechno náhodně)") : name
-            addItem(menu, label, checked: name == station) { [unowned self] in start(name, resume: false) }
+        addItem(menu, tr("Mix (everything shuffled)", "Mix (všechno náhodně)"), checked: station == mixStation) { [unowned self] in
+            start(mixStation, resume: false)
+        }
+        // A station opens its mixes: shuffle the station, or choose the mix to play now.
+        let current = index < queue.count ? queue[index].path : nil
+        for name in Library.stationNames() where name != mixStation {
+            let mixes = NSMenu()
+            addItem(mixes, tr("Shuffle", "Náhodně")) { [unowned self] in start(name, resume: false) }
+            mixes.addItem(.separator())
+            for file in Library.files(of: name).sorted(by: {
+                $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending
+            }) {
+                let mix = String(file.deletingPathExtension().lastPathComponent.prefix(60))
+                addItem(mixes, mix, checked: file.path == current) { [unowned self] in start(name, resume: false, first: file) }
+            }
+            addItem(menu, name, checked: name == station) {}.submenu = mixes
         }
 
         menu.addItem(.separator())

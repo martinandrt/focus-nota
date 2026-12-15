@@ -43,6 +43,7 @@ and macOS asks for folder access again after every rebuild.
 - **It plays the moment you open it.** It also starts at login, quietly: the note waits in the menu bar until you press play.
 - **It remembers where you stopped.** Quit in the middle of a two-hour mix, open it tomorrow, it carries on.
 - **Stations are folders.** Add a folder, get a station. **Mix** shuffles everything.
+- **Or choose the mix yourself.** Each station opens a list of its mixes; the one you click plays now, the rest of the station follows.
 - **The note dims when paused.** That is the whole interface.
 
 ## Let your AI agent DJ
