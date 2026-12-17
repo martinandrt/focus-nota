@@ -20,7 +20,7 @@ if defaults.persistentDomain(forName: bundleID) == nil, let old = defaults.persi
 
 // Music folder: override with `defaults write cz.martinandrt.focusnota musicFolder "~/Music/Focus"`.
 let musicRoot = defaults.string(forKey: "musicFolder").map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }
-    ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop/Focus music")
+    ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop/projects/personal/focus-prehravac/hudba")
 
 let audioExtensions: Set<String> = ["mp3", "m4a", "aac", "wav", "aiff", "flac"]
 let commandNotification = Notification.Name("\(bundleID).cmd")

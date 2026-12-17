@@ -28,7 +28,7 @@ git clone https://github.com/martinandrt/focus-nota && cd focus-nota
 bash build.sh --install       # builds "Focus Nota.app" into ~/Applications
 ```
 
-Needs Xcode command line tools. Put your mixes (mp3, m4a, wav, aiff, flac) in `~/Desktop/Focus music/`,
+Needs Xcode command line tools. Put your mixes (mp3, m4a, wav, aiff, flac) in `~/Desktop/projects/personal/focus-prehravac/hudba/`,
 one subfolder per station, then open the app from Spotlight with *focus*. Another folder:
 
 ```bash
